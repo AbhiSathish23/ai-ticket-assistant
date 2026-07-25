@@ -2,17 +2,6 @@
 
 Gemini-powered IT support agent that answers troubleshooting questions from past tickets stored in ChromaDB. The primary API is **`POST /ask-agent`**: Gemini acts as an agent, calls a ticket-search tool when needed, and answers only from that tool’s data.
 
-## Why `/ask-agent` upgrades `/ask`
-
-| | `POST /ask` | `POST /ask-agent` |
-|---|---|---|
-| Who drives retrieval | The app always embeds the query and queries Chroma | Gemini decides when to call `search_tickets` |
-| Prompting | The app builds a fixed RAG prompt, then calls Gemini once | Gemini reasons over tool results under a system instruction |
-| Grounding | Manual pipeline; response includes raw similar tickets + AI text | Agent is instructed to answer **only** from tool data, and to say clearly when nothing was found |
-| Client response | Rich payload (`query`, `similar_past_ticket`, `past_solution`, `ai_answer`) | Simple payload: `{"AI answer": "..."}` |
-
-In short: `/ask` is a **fixed retrieval → prompt → generate** pipeline. `/ask-agent` is a **tool-calling agent** — the model chooses retrieval, stays grounded in ticket data, and returns a single answer string.
-
 ## How `/ask-agent` works
 
 1. Client sends `{"query": "..."}`.
@@ -29,6 +18,18 @@ Client  →  POST /ask-agent  →  Gemini
                                   │
                                   └─ grounded reply → {"AI answer": "..."}
 ```
+
+
+## Why `/ask-agent` upgrades `/ask`
+
+| | `POST /ask` | `POST /ask-agent` |
+|---|---|---|
+| Who drives retrieval | The app always embeds the query and queries Chroma | Gemini decides when to call `search_tickets` |
+| Prompting | The app builds a fixed RAG prompt, then calls Gemini once | Gemini reasons over tool results under a system instruction |
+| Grounding | Manual pipeline; response includes raw similar tickets + AI text | Agent is instructed to answer **only** from tool data, and to say clearly when nothing was found |
+| Client response | Rich payload (`query`, `similar_past_ticket`, `past_solution`, `ai_answer`) | Simple payload: `{"AI answer": "..."}` |
+
+In short: `/ask` is a **fixed retrieval → prompt → generate** pipeline. `/ask-agent` is a **tool-calling agent** — the model chooses retrieval, stays grounded in ticket data, and returns a single answer string.
 
 ## `POST /ask-agent`
 
