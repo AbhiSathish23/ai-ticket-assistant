@@ -33,3 +33,16 @@ def seed_tickets():
                 metadatas=[{"solution": ticket["solution"]}]
             )
         print("✅ Tickets seeded!")
+
+def save_upload(contents, filename):
+    with open(filename,"wb") as f:
+        f.write(contents)
+    return filename
+
+def chunk_text(text, chunk_size, overlap):
+    start = 0
+    list_of_chunks = []
+    while (text[start:start + chunk_size]):
+        list_of_chunks.append(text[start:start + chunk_size])
+        start += chunk_size - overlap
+    return list_of_chunks

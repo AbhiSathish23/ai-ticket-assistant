@@ -1,12 +1,35 @@
-from app.config import app, client, collection
-from app.models import TicketRequest
-from app.utils import get_embeddings
-from app.tools import search_tickets
+import os
 
+from app.config import app, client, collection, pdf_collection
+from app.models import TicketRequest
+from app.utils import get_embeddings, save_upload, chunk_text
+from app.tools import search_tickets, search_pdfs
+
+import pymupdf4llm
+from fastapi import APIRouter, UploadFile, File
 
 @app.get("/health")
 def health():
     return {"status": "running", "tickets_in_db": collection.count()}
+
+
+@app.post("/ask-agent")
+def ask_agent(request : TicketRequest):
+
+    # instruction = """only answer using the tool's data, and clearly say when there's no answer"""
+    system_instruction = (
+        "Answer only from tool results. If the retrieved text does not directly "
+        "address the thing the user asked about (for example a different product), "
+        "say the documents don't cover it. Do not substitute a similar item."
+    )
+    response = client.models.generate_content(
+        model="gemini-3.5-flash",
+        contents=request.query,
+        config=
+        {"tools" : [search_tickets,search_pdfs],
+         "system_instruction" : system_instruction}
+    )
+    return {"AI answer" : response.text}
 
 @app.post("/ask")
 def ask(request : TicketRequest):
@@ -64,16 +87,20 @@ def addTicket(request :TicketRequest, solution : str ):
     )
     return {"message" : "Ticket added!" , "id": new_id}
 
+@app.post("/upload")
+async def upload_pdf(file: UploadFile = File(...) ):
+    contents = await file.read()
+    save_path = save_upload(contents,file.filename)
+    moderate_text = pymupdf4llm.to_markdown(save_path)
+    chunks = chunk_text(moderate_text, 1500, 300)
 
-@app.post("/ask-agent")
-def ask_agent(request : TicketRequest):
+    for i, items in enumerate(chunks):
+        pdf_collection.add(
+                ids=[str(i)],
+                embeddings=[get_embeddings(items)],
+                documents=[items]
+            )
+    os.remove(save_path)
+    return {"message": "PDF processed", "chunks_stored": len(chunks)
+            }
 
-    instruction = """only answer using the tool's data, and clearly say when there's no answer"""
-    response = client.models.generate_content(
-        model="gemini-3.1-flash-lite",
-        contents=request.query,
-        config=
-        {"tools" : [search_tickets],
-         "system_instruction" : instruction }
-    )
-    return {"AI answer" : response.text}
